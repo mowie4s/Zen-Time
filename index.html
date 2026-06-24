@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZenTime // Pengingat Fokus Pomodoro</title>
+    <!-- Menggunakan Tailwind CSS untuk desain cepat dan modern -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Google Fonts untuk tipografi yang nyaman di mata -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #0f172a; /* Warna latar belakang gelap (Deep Slate) agar mata rileks */
+        }
+    </style>
+</head>
+<body class="text-slate-200 min-h-screen flex flex-col justify-between p-6">
+
+    <!-- Header / Branding Tipis -->
+    <header class="text-center pt-8">
+        <h1 class="text-lg font-semibold tracking-widest uppercase text-slate-400">ZenTime</h1>
+        <p class="text-xs text-slate-500 mt-1">Satu sesi, satu fokus tanpa gangguan.</p>
+    </header>
+
+    <!-- Ruang Timer Utama -->
+    <main class="flex flex-col items-center justify-center flex-1 my-12">
+        
+        <!-- Status Mode (Belajar / Istirahat) -->
+        <div id="status-badge" class="px-4 py-1.5 rounded-full text-xs font-bold tracking-wide bg-amber-500/10 text-amber-400 border border-amber-500/20 mb-6 transition-all duration-300">
+            🔥 WAKTU FOKUS (25M)
+        </div>
+
+        <!-- Angka Timer Besar Digital -->
+        <div class="relative flex items-center justify-center">
+            <!-- Lingkaran dekorasi tipis di latar belakang -->
+            <div class="absolute w-72 h-72 rounded-full border border-slate-800 animate-pulse"></div>
+            
+            <!-- Teks Waktu Real-time -->
+            <span id="time-strings" class="text-7xl md:text-8xl font-light tracking-tighter text-white font-mono select-none z-10">
+                25:00
+            </span>
+        </div>
+
+        <!-- Tombol Kendali (Controls) -->
+        <div class="flex gap-4 mt-12 z-10">
+            <!-- Tombol Start / Mulai -->
+            <button id="btn-toggle" onclick="toggleTimer()" class="w-32 py-3 bg-white text-slate-900 rounded-full font-bold text-xs uppercase tracking-wider hover:bg-slate-200 transition-all cursor-pointer shadow-lg shadow-white/5">
+                <i class="fa-solid fa-play mr-1.5"></i> Mulai
+            </button>
+            
+            <!-- Tombol Reset / Ulang -->
+            <button id="btn-reset" onclick="resetTimer()" class="w-32 py-3 bg-slate-800/80 text-slate-300 rounded-full font-bold text-xs uppercase tracking-wider hover:bg-slate-700 transition-all cursor-pointer border border-slate-700/50">
+                <i class="fa-solid fa-rotate-left mr-1.5"></i> Reset
+            </button>
+        </div>
+
+        <!-- Tombol Shortcut Pilih Mode Manual -->
+        <div class="flex gap-2 mt-12 bg-slate-900/60 p-1 rounded-xl border border-slate-800">
+            <button onclick="changeMode('focus')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition-all bg-slate-800 text-white">Focus</button>
+            <button onclick="changeMode('break')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition-all text-slate-400 hover:text-white">Short Break</button>
+        </div>
+
+    </main>
+
+    <!-- Footer Catatan Kecil -->
+    <footer class="text-center text-[11px] text-slate-600">
+        Aturan Dasar: Jangan tinggalkan tab ini selama waktu berjalan. Selamat berlatih disiplin!
+    </footer>
+
+    <!-- --- LOGIKA JAVASCRIPT: BELAJAR DARI NOL --- -->
+    <script>
+        // 1. Variabel Penampung Data (State)
+        let timerEngine;              // Tempat menyimpan mesin setInterval agar bisa dimatikan/dinyalakan
+        let isRunning = false;         // Status penanda: Apakah timer sedang berjalan atau sedang berhenti?
+        let currentMode = 'focus';     // Mode aktif: bisa 'focus' (25 mnt) atau 'break' (5 mnt)
+        let timeLeft = 25 * 60;        // Total waktu awal dalam hitungan detik (25 menit)
+
+        // 2. Menangkap Elemen HTML agar bisa dimanipulasi oleh JavaScript
+        const timeStringsDisplay = document.getElementById('time-strings');
+        const btnToggle = document.getElementById('btn-toggle');
+        const statusBadge = document.getElementById('status-badge');
+
+        // 3. Fungsi Menampilkan Angka Detik ke Layar (Formatting)
+        function renderDisplay() {
+            // Menghitung berapa menit dari total detik yang tersisa
+            const minutes = Math.floor(timeLeft / 60);
+            // Menghitung sisa detik setelah dibagi menjadi menit
+            const seconds = timeLeft % 60;
+
+            // Menggabungkan angka menjadi format teks "00:00"
+            // padStart(2, '0') artinya: Jika angka cuma 1 digit (misal: 9), paksa tambah angka '0' di depannya (jadi: 09)
+            const formattedMinutes = String(minutes).padStart(2, '0');
+            const formattedSeconds = String(seconds).padStart(2, '0');
+
+            timeStringsDisplay.innerText = `${formattedMinutes}:${formattedSeconds}`;
+        }
+
+        // 4. Fungsi Tombol Utama: Mulai atau Jeda (Play / Pause)
+        function toggleTimer() {
+            if (isRunning) {
+                // JIKA SEDANG JALAN, MAKA KITA JEDA (PAUSE)
+                clearInterval(timerEngine); // Matikan mesin hitung mundur
+                isRunning = false;
+                btnToggle.innerHTML = `<i class="fa-solid fa-play mr-1.5"></i> Mulai`;
+                btnToggle.className = "w-32 py-3 bg-white text-slate-900 rounded-full font-bold text-xs uppercase tracking-wider hover:bg-slate-200 transition-all cursor-pointer";
+            } else {
+                // JIKA SEDANG BERHENTI, MAKA KITA JALANKAN (START)
+                isRunning = true;
+                btnToggle.innerHTML = `<i class="fa-solid fa-pause mr-1.5"></i> Jeda`;
+                btnToggle.className = "w-32 py-3 bg-amber-500 text-white rounded-full font-bold text-xs uppercase tracking-wider hover:bg-amber-600 transition-all cursor-pointer shadow-lg shadow-amber-500/20";
+                
+                // Mulai jalankan hitung mundur otomatis setiap 1 detik (1000 milidetik)
+                timerEngine = setInterval(() => {
+                    timeLeft--; // Kurangi total detik sebanyak 1
+                    renderDisplay(); // Perbarui angka di layar computer
+
+                    // Jika waktu habis (mencapai angka 0)
+                    if (timeLeft <= 0) {
+                        clearInterval(timerEngine); // Matikan mesin
+                        isRunning = false;
+                        alert(currentMode === 'focus' ? "Sesi fokus selesai! Waktunya istirahat sejenak." : "Waktu istirahat habis! Bersiap fokus kembali.");
+                        resetTimer(); // Kembalikan ke setelan awal
+                    }
+                }, 1000);
+            }
+        }
+
+        // 5. Fungsi Mengulang Waktu Kembali ke Awal (Reset)
+        function resetTimer() {
+            clearInterval(timerEngine); // Matikan mesin interval jika masih menyala
+            isRunning = false;
+            
+            // Kembalikan durasi detik sesuai mode yang sedang aktif
+            if (currentMode === 'focus') {
+                timeLeft = 25 * 60;
+            } else {
+                timeLeft = 5 * 60;
+            }
+
+            btnToggle.innerHTML = `<i class="fa-solid fa-play mr-1.5"></i> Mulai`;
+            btnToggle.className = "w-32 py-3 bg-white text-slate-900 rounded-full font-bold text-xs uppercase tracking-wider hover:bg-slate-200 transition-all cursor-pointer";
+            renderDisplay();
+        }
+
+        // 6. Fungsi Mengganti Mode Secara Manual (Focus atau Break)
+        function changeMode(mode) {
+            currentMode = mode;
+            
+            // Ambil semua elemen tombol pilihan mode untuk diubah style warnanya
+            const buttons = document.querySelectorAll('main div.flex button');
+            
+            if (mode === 'focus') {
+                timeLeft = 25 * 60;
+                statusBadge.innerText = "🔥 WAKTU FOKUS (25M)";
+                statusBadge.className = "px-4 py-1.5 rounded-full text-xs font-bold tracking-wide bg-amber-500/10 text-amber-400 border border-amber-500/20 mb-6 transition-all duration-300";
+                buttons[0].className = "px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition-all bg-slate-800 text-white";
+                buttons[1].className = "px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition-all text-slate-400 hover:text-white";
+            } else {
+                timeLeft = 5 * 60;
+                statusBadge.innerText = "☕ WAKTU ISTIRAHAT (5M)";
+                statusBadge.className = "px-4 py-1.5 rounded-full text-xs font-bold tracking-wide bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mb-6 transition-all duration-300";
+                buttons[0].className = "px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition-all text-slate-400 hover:text-white";
+                buttons[1].className = "px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition-all bg-slate-800 text-white";
+            }
+            
+            resetTimer(); // Reset ulang hitungan dari detik awal mode baru
+        }
+    </script>
+</body>
+</html>
